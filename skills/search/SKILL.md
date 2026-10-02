@@ -11,9 +11,24 @@ description: >
 
 PivotalTracker export の読み取り専用ビューア（https://github.com/dot/pt-viewer）。
 ブラウザ閲覧は Cloudflare Access のメールOTP、この skill が使う API は Service Token 認証。
-トークンは 1Password から実行時に `op read` で取得する（平文をディスクに置かない）。
+トークンの取得元は 2 通りあり、環境変数があればそれを使い、無ければ 1Password の `op read` に落ちる。
 
 ## Config
+
+### A. 環境変数（`op` CLI が使えない環境: Claude Code on the web、ローカルに 1Password CLI が無い PC）
+
+```bash
+PT_VIEWER_BASE_URL=<pt-viewer の URL>
+PT_VIEWER_CLIENT_ID=<Service Token の client_id>
+PT_VIEWER_CLIENT_SECRET=<Service Token の client_secret>
+```
+
+置き場所は環境ごとに決まっている。
+
+- Claude Code on the web: cloud environment の Environment variables。あわせて Allowed domains に pt-viewer のホストを追加する
+- ローカル: `.claude/settings.local.json` の `env`（gitignore 済みの場所に限る）
+
+### B. 1Password（`op` CLI + アプリ連携がある環境）
 
 `~/.config/pt-viewer/env`（非シークレットの座標のみ、chmod 600）:
 
@@ -25,20 +40,27 @@ PT_VIEWER_OP_ITEM=op://<共有保管庫>/<Service Token アイテム>
 
 アイテムには `client_id` / `client_secret` フィールドが必要（会社共有保管庫、管理者 @dot が管理）。
 
-**secret の値を echo / ログ / 会話に出さない。** curl ヘッダへの command substitution 渡しのみ。
+**secret の値を echo / ログ / 会話に出さない。** `env` や `printenv` で一覧表示もしない。curl ヘッダへの変数展開・command substitution 渡しのみ。
 
-env ファイルが無い・op read が失敗する場合は、上記セットアップ（env 作成、`op` CLI +
-アプリ連携、共有保管庫へのアクセス権）をユーザーに案内して止まる。
+A も B も揃っていない（環境変数が無く、env ファイルも無い・op read が失敗する）場合は、
+上のどちらかのセットアップをユーザーに案内して止まる。
 
 ## 使い方
 
 共通ヘルパー（毎回これを前置）:
 
 ```bash
-set -a; source ~/.config/pt-viewer/env; set +a
+[ -f ~/.config/pt-viewer/env ] && { set -a; source ~/.config/pt-viewer/env; set +a; }
+if [ -n "$PT_VIEWER_CLIENT_ID" ] && [ -n "$PT_VIEWER_CLIENT_SECRET" ]; then
+  pt_id() { printf '%s' "$PT_VIEWER_CLIENT_ID"; }
+  pt_secret() { printf '%s' "$PT_VIEWER_CLIENT_SECRET"; }
+else
+  pt_id() { op read "$PT_VIEWER_OP_ITEM/client_id" --account "$PT_VIEWER_OP_ACCOUNT"; }
+  pt_secret() { op read "$PT_VIEWER_OP_ITEM/client_secret" --account "$PT_VIEWER_OP_ACCOUNT"; }
+fi
 pt() { curl -s \
-  -H "CF-Access-Client-Id: $(op read "$PT_VIEWER_OP_ITEM/client_id" --account "$PT_VIEWER_OP_ACCOUNT")" \
-  -H "CF-Access-Client-Secret: $(op read "$PT_VIEWER_OP_ITEM/client_secret" --account "$PT_VIEWER_OP_ACCOUNT")" \
+  -H "CF-Access-Client-Id: $(pt_id)" \
+  -H "CF-Access-Client-Secret: $(pt_secret)" \
   "$PT_VIEWER_BASE_URL$1"; }
 ```
 
@@ -82,4 +104,4 @@ pt "/api/projects"
 - 302 で cloudflareaccess.com にリダイレクトされる場合は Service Token が無効/未設定
 - 添付はメタデータのみ（`rel_path` 表示）。実体は export フォルダ保持者（@dot）に依頼
 - 日付は day 精度。同日コメントの順序は `seq` が正
-- ドメイン移行時は env の `PT_VIEWER_BASE_URL` を書き換えるだけ
+- ドメイン移行時は `PT_VIEWER_BASE_URL`（環境変数または env ファイル）を書き換えるだけ
