@@ -2,6 +2,10 @@
 name = "pt-viewer"
 main = "src/index.tsx"
 compatibility_date = "2025-06-01"
+# The Access application covers only this hostname. Do not deploy without it.
+workers_dev = true
+# Preview hosts are not covered by the Access application, so they would expose the tickets.
+preview_urls = false
 
 # Static assets (built Tailwind stylesheet, favicon). Anything not matching a
 # file in ./public falls through to the Worker.
@@ -11,4 +15,4 @@ directory = "./public"
 [[d1_databases]]
 binding = "DB"
 database_name = "pt-viewer"
-database_id = "1be26e34-87fa-4831-97f8-e715abfdae84"
+database_id = "399418f5-58fa-48ee-919f-93b6366511ed"
