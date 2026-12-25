@@ -58,7 +58,7 @@ else
   pt_id() { op read "$PT_VIEWER_OP_ITEM/client_id" --account "$PT_VIEWER_OP_ACCOUNT"; }
   pt_secret() { op read "$PT_VIEWER_OP_ITEM/client_secret" --account "$PT_VIEWER_OP_ACCOUNT"; }
 fi
-pt() { curl -s \
+pt() { curl -sL \
   -H "CF-Access-Client-Id: $(pt_id)" \
   -H "CF-Access-Client-Secret: $(pt_secret)" \
   "$PT_VIEWER_BASE_URL$1"; }
@@ -101,7 +101,7 @@ pt "/api/projects"
 ## Notes
 
 - **Linear に貼る permalink** は `$PT_VIEWER_BASE_URL` + `permalink`（例 `.../ptosh/stories/165240043#comment-5`）。閲覧は Access ログイン（チームメンバーのメールは許可済み）
-- 302 で cloudflareaccess.com にリダイレクトされる場合は Service Token が無効/未設定
+- JSON でなく Cloudflare Access の HTML が返る場合は Service Token が無効/未設定
 - 添付はメタデータのみ（`rel_path` 表示）。実体は export フォルダ保持者（@dot）に依頼
 - 日付は day 精度。同日コメントの順序は `seq` が正
-- ドメイン移行時は `PT_VIEWER_BASE_URL`（環境変数または env ファイル）を書き換えるだけ
+- ホストが変わっても、旧ホストが転送している間は `PT_VIEWER_BASE_URL` を変えなくてよい（`-L` で転送をたどる）。ただし Allowed domains を絞った環境（Claude Code on the web）では、新しいホストの追加と `PT_VIEWER_BASE_URL` の書き換えが要る
